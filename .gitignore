@@ -1,0 +1,9 @@
+# Keep this repository limited to the portable, human-readable sources.
+/*
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/README.en.md
+!/1-TV-Show.cmd
+!/2-TV-Blank.cmd
+!/Create-Shortcuts.ps1
