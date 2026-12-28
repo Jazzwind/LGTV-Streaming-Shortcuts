@@ -7,3 +7,9 @@
 !/1-TV-Show.cmd
 !/2-TV-Blank.cmd
 !/Create-Shortcuts.ps1
+!/session-recovery/
+/session-recovery/*
+!/session-recovery/README.md
+!/session-recovery/README.en.md
+!/session-recovery/Recovery.cs
+!/session-recovery/Setup.ps1

@@ -44,6 +44,10 @@ Windows shortcuts may include the originating computer name and volume identifie
 - **Monitor switching** — Use Win + P to change the Windows output. For supported TVs, enable Always Ready and use Support windows multi-monitor topology → Configuration guide in LG TV Companion. Keep the TV active during setup. A remote session can temporarily suppress topology changes.
 - **Recovery** — If the TV is awake but shows no desktop, check the HDMI input and Windows projection mode. After a mains power interruption, you may need to turn on the TV with its remote so it can reconnect to the network.
 
-These files install no background service and do not edit LG TV Companion, Sunshine, Moonlight or Windows settings. To remove them, delete the extracted folder and any shortcuts you created.
+## Optional multi-user session recovery
+
+If the TV stays on a “No signal” screen after switching Windows users, see [Session Recovery](session-recovery/README.en.md). It asks LG TV Companion to start its listener if missing from the active desktop and checks TV power against the current display and stream state.
+
+The basic shortcuts install no background software. Remove them by deleting the extracted folder and the shortcuts you generated. The optional recovery tool has a separate installer, per-user scheduled task and background process. Its [guide](session-recovery/README.en.md) includes removal instructions.
 
 [Official commands](https://github.com/JPersson77/LGTVCompanion/blob/v5.7.0/Docs/Commandline.md#power-commands-lgtv-companion-and-lgtvcli) · [Manual and automatic control logic](https://github.com/JPersson77/LGTVCompanion/blob/v5.7.0/LGTV%20Companion%20Service/companion.cpp#L477-L612) · [Moonlight touchscreen controls](https://github.com/moonlight-stream/moonlight-docs/wiki/Setup-Guide#touchscreen-controls)

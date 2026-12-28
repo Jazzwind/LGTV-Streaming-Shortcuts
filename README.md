@@ -44,6 +44,10 @@ Windows 快捷方式可能带有生成它的电脑名称、卷标识等信息。
 - **切换显示器**　用 Win + P 更改 Windows 输出。若需要电视随输出自动开关，先确认电视支持并开启“随时准备”（Always Ready），在 LG TV Companion 里启用 Support windows multi-monitor topology 并完成 Configuration guide。建议首次匹配时让电视处于活动状态。串流期间拓扑联动可能被暂时跳过。
 - **恢复画面**　若电视已亮但无桌面，检查 HDMI 输入和 Windows 的投影模式。若电视断电后无法唤醒，先用遥控器开机并让它重新联网。
 
-本项目不修改 LG TV Companion、Sunshine、Moonlight 或 Windows 的设置，不安装常驻服务。删除解压目录和自行创建的快捷方式即可移除。
+## 可选的多账号自动恢复
+
+如果切换 Windows 用户后，电视停在“无信号”画面，可使用[多账号自动恢复工具](session-recovery/README.md)。它会检查当前桌面是否缺少 LG TV Companion 的监听进程，必要时请求重新启动监听，并根据当前屏幕与串流状态控制电视。
+
+基础快捷方式不安装后台程序，删除解压目录和自行创建的快捷方式即可移除。自动恢复需要单独安装，会为当前账号创建计划任务和后台进程。卸载方法见[工具说明](session-recovery/README.md)。
 
 [官方命令说明](https://github.com/JPersson77/LGTVCompanion/blob/v5.7.0/Docs/Commandline.md#power-commands-lgtv-companion-and-lgtvcli) · [LG TV Companion 自动与手动控制逻辑](https://github.com/JPersson77/LGTVCompanion/blob/v5.7.0/LGTV%20Companion%20Service/companion.cpp#L477-L612) · [Moonlight 触控手势](https://github.com/moonlight-stream/moonlight-docs/wiki/Setup-Guide#touchscreen-controls)
