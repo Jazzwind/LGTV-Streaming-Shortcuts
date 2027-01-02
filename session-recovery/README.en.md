@@ -2,7 +2,19 @@
 
 [中文](README.md) · [Streaming shortcuts](../README.en.md)
 
-Try this optional helper if the TV stays on “No signal” after you switch users and select the other display with Win + P. It checks for `LGTVdaemon` in the current desktop session. If missing, it asks LG TV Companion’s existing scheduled task to start the listener in that session. You control projection through Windows.
+Try this optional helper if the TV stays on “No signal” after you switch users and select the other display with Win + P. It checks for `LGTVdaemon` in the current desktop session. If missing, it asks LG TV Companion’s existing scheduled task to start the listener in that session. By default, you control projection through Windows.
+
+## Optional Error 50 workaround (experimental)
+
+Only enable this if **Win + P → Second screen only** selects the LG TV and the default Sunshine log is available. Follow the checks below, then use this command instead of the normal install command. To upgrade an existing public installation, uninstall it first. This clears local bindings and logs.
+
+```powershell
+.\Setup.ps1 -Mode Install -RetryError50
+```
+
+After at least six seconds on the monitor alone, the helper looks for repeated Windows active display query errors (code 50) with both bound targets still available, followed by a return to the monitor within 35 seconds. It waits about six more seconds, then requests a wake through LG TV Companion. If webOS reports `Active` within about 30 seconds and Windows validates the external layout, it requests Second screen only once. A two-minute cooldown follows. Detected streaming, an inactive desktop, missing targets or additional displays cancel recovery. Debug logging is optional.
+
+The error cannot identify the requested mode. False triggers and missed attempts are possible. Offline tests simulate decisions only. Actual wake depends on TV and network behavior. Check `status.log` for `Retry50` and subsequent output changes. Delete `retry50.flag` in the local installation directory below to disable retries while keeping session recovery.
 
 ## Expected behavior
 

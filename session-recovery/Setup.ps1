@@ -2,7 +2,8 @@
 [CmdletBinding()]
 param(
     [ValidateSet('Test','Check','Install','Uninstall')]
-    [string]$Mode = 'Check'
+    [string]$Mode = 'Check',
+    [switch]$RetryError50
 )
 $ErrorActionPreference = 'Stop'
 if (-not [Environment]::Is64BitProcess -or $env:OS -ne 'Windows_NT') {
@@ -16,10 +17,18 @@ $homeDir = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'LGT
 $exe = Join-Path $homeDir 'LGTVSessionRecovery.exe'
 $compiler = Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $source = Join-Path $PSScriptRoot 'Recovery.cs'
+$retrySource = Join-Path $PSScriptRoot 'Retry50.cs'
 
 function Invoke-RecoveryCheck([string]$Program, [string]$Argument) {
-    $run = Start-Process -FilePath $Program -ArgumentList $Argument -WindowStyle Hidden -PassThru -Wait
-    switch ($run.ExitCode) {
+    $info = [Diagnostics.ProcessStartInfo]::new($Program, $Argument)
+    $info.UseShellExecute = $false
+    $info.CreateNoWindow = $true
+    $run = [Diagnostics.Process]::Start($info)
+    try {
+        $run.WaitForExit()
+        $code = $run.ExitCode
+    } finally { $run.Dispose() }
+    switch ($code) {
         0 { return }
         21 { throw 'Decision tests failed.' }
         22 { throw 'Check Device1, HDMI input checking, topology, streaming support and Display blanked.' }
@@ -27,7 +36,7 @@ function Invoke-RecoveryCheck([string]$Program, [string]$Argument) {
         24 { throw 'Cannot read the required LG configuration, scheduled task, or local files. See README.' }
         25 { throw 'Run this on the active, unlocked Windows desktop.' }
         26 { throw 'Invalid display binding. Reinstall to bind the displays again.' }
-        default { throw "Helper returned exit code $($run.ExitCode)." }
+        default { throw "Helper returned exit code $code." }
     }
 }
 
@@ -61,7 +70,7 @@ function New-RecoveryDefinition($Scheduler) {
 }
 
 function Remove-RecoveryFiles {
-    foreach ($leaf in @('LGTVSessionRecovery.exe','displays.txt','status.log')) {
+    foreach ($leaf in @('LGTVSessionRecovery.exe','displays.txt','status.log','retry50.flag')) {
         $path = Join-Path $homeDir $leaf
         if (Test-Path -LiteralPath $path -PathType Leaf) {
             Remove-Item -LiteralPath $path -ErrorAction Stop
@@ -98,7 +107,7 @@ $stage = Join-Path ([IO.Path]::GetTempPath()) ('lg-recovery-' + [guid]::NewGuid(
 [void][IO.Directory]::CreateDirectory($stage)
 $build = Join-Path $stage 'LGTVSessionRecovery.exe'
 try {
-    & $compiler /nologo /platform:x64 /target:winexe /optimize+ /r:System.Web.Extensions.dll /r:Microsoft.CSharp.dll "/out:$build" $source
+    & $compiler /nologo /platform:x64 /target:winexe /optimize+ /r:System.Web.Extensions.dll /r:Microsoft.CSharp.dll "/out:$build" $source $retrySource
     if ($LASTEXITCODE -ne 0) { throw 'Compilation failed.' }
     Invoke-RecoveryCheck $build '--test'
     Write-Output 'Build and offline decision tests passed.'
@@ -126,6 +135,9 @@ try {
     try {
         [IO.File]::Copy($build, $exe, $false)
         [IO.File]::Copy($binding, (Join-Path $homeDir 'displays.txt'), $false)
+        if ($RetryError50) {
+            [IO.File]::WriteAllText((Join-Path $homeDir 'retry50.flag'), '')
+        }
         $task = $root.RegisterTaskDefinition($taskName, $definition, 2, $sid, $null, 3, $null)
         $registered = $true
         [void]$task.Run($null)

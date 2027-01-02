@@ -8,7 +8,7 @@ using System.Text;
 using System.Threading;
 using System.Web.Script.Serialization;
 
-internal static class Recovery
+internal static partial class Recovery
 {
     static readonly string Programs = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
     static readonly string Bin = Path.Combine(Programs, "LGTV Companion");
@@ -98,9 +98,11 @@ internal static class Recovery
         }
     }
 
-    static string Output()
+    static string Output() { int error; return Output(out error); }
+
+    static string Output(out int error)
     {
-        string path = Display.Single();
+        string path = Display.Single(out error);
         if (Match(path, tv)) return "tv";
         if (Match(path, monitor)) return "monitor";
         return "unknown";
@@ -188,6 +190,7 @@ internal static class Recovery
 
     static void Watch()
     {
+        var retry = new Retry50();
         string observed = "";
         bool streaming = false, wasActive = false, repeat = false;
         long sunStamp = -1, lgStamp = -1;
@@ -199,6 +202,7 @@ internal static class Recovery
             try {
                 DateTime now = DateTime.UtcNow;
                 if (!Active()) {
+                    retry.Reset();
                     if (WTSGetActiveConsoleSessionId() != Session || (now - previous).TotalSeconds > 10)
                         wasActive = false;
                     continue;
@@ -207,6 +211,7 @@ internal static class Recovery
                 previous = now;
                 wasActive = true;
                 if (fresh) {
+                    retry.Reset();
                     observed = "";
                     sunStamp = -1;
                     nextDaemon = now.AddSeconds(2);
@@ -223,7 +228,8 @@ internal static class Recovery
                     }
                 }
 
-                string current = Output();
+                int pathError;
+                string current = Output(out pathError);
                 long sun = File.GetLastWriteTimeUtc(SunLog).Ticks;
                 long lg = File.GetLastWriteTimeUtc(LgLog).Ticks;
                 bool stream = sun == sunStamp ? streaming : Stream();
@@ -248,6 +254,10 @@ internal static class Recovery
                 }
                 sunStamp = sun;
                 lgStamp = lg;
+                if (retry.Step(current, pathError, stream)) {
+                    due = DateTime.UtcNow.AddSeconds(4);
+                    continue;
+                }
                 if (now >= due) {
                     due = DateTime.MaxValue;
                     if (observed != "unknown" && Reconcile(observed, streaming) == "poweroff" && !repeat) {
@@ -257,6 +267,7 @@ internal static class Recovery
                 }
                 errors = 0;
             } catch (Exception ex) {
+                retry.Reset();
                 if (++errors <= 3) Log("Check error: " + ex.GetType().Name);
                 if (errors >= 5) { wasActive = false; Thread.Sleep(12000); }
             }
@@ -284,7 +295,7 @@ internal static class Recovery
     static int Main(string[] args)
     {
         try {
-            if (!Test()) return 21;
+            if (!Test() || !Retry50.Test()) return 21;
             if (args.Length == 1 && args[0] == "--test") return 0;
             if (args.Length == 1 && (args[0] == "--check" || args[0] == "--bind")) {
                 if (!Active()) return 25;
@@ -313,9 +324,9 @@ internal static class Recovery
     }
 }
 
-// Query only active paths. Unknown, duplicate, extended and transient layouts
+// Single queries only active paths. Unknown, duplicate, extended and transient layouts
 // yield no target. The x64 DISPLAYCONFIG_PATH_INFO structure is 72 bytes.
-internal static class Display
+internal static partial class Display
 {
     const uint ActivePaths = 2;
     [DllImport("user32.dll")]
@@ -332,29 +343,37 @@ internal static class Display
             && !key.Contains("\r") && !key.Contains("\n");
     }
 
-    public static string Single()
+    public static string Single() { int error; return Single(out error); }
+
+    public static string Single(out int error)
     {
         uint paths, modes;
-        if (GetDisplayConfigBufferSizes(ActivePaths, out paths, out modes) != 0 || paths != 1)
+        error = GetDisplayConfigBufferSizes(ActivePaths, out paths, out modes);
+        if (error != 0 || paths != 1)
             return "";
         IntPtr path = Marshal.AllocHGlobal(72);
         IntPtr mode = Marshal.AllocHGlobal(checked((int)(modes + 1) * 72));
         IntPtr info = Marshal.AllocHGlobal(420);
         try {
-            if (QueryDisplayConfig(ActivePaths, ref paths, path, ref modes, mode, IntPtr.Zero) != 0 ||
-                paths != 1) return "";
-            // DISPLAYCONFIG_TARGET_DEVICE_NAME: header, flags, EDID data,
-            // connector index, 64 wide chars for the name, then the device path.
-            Marshal.WriteInt32(info, 0, 2);
-            Marshal.WriteInt32(info, 4, 420);
-            Marshal.WriteInt64(info, 8, Marshal.ReadInt64(path, 20));
-            Marshal.WriteInt32(info, 16, Marshal.ReadInt32(path, 28));
-            if (DisplayConfigGetDeviceInfo(info) != 0) return "";
-            return Marshal.PtrToStringUni(IntPtr.Add(info, 164), 128).Split('\0')[0];
+            error = QueryDisplayConfig(ActivePaths, ref paths, path, ref modes, mode, IntPtr.Zero);
+            if (error != 0 || paths != 1) return "";
+            return Name(path, info);
         } finally {
             Marshal.FreeHGlobal(path);
             Marshal.FreeHGlobal(mode);
             Marshal.FreeHGlobal(info);
         }
+    }
+
+    static string Name(IntPtr path, IntPtr info)
+    {
+        // DISPLAYCONFIG_TARGET_DEVICE_NAME: header, flags, EDID data,
+        // connector index, 64 wide chars for the name, then the device path.
+        Marshal.WriteInt32(info, 0, 2);
+        Marshal.WriteInt32(info, 4, 420);
+        Marshal.WriteInt64(info, 8, Marshal.ReadInt64(path, 20));
+        Marshal.WriteInt32(info, 16, Marshal.ReadInt32(path, 28));
+        if (DisplayConfigGetDeviceInfo(info) != 0) return "";
+        return Marshal.PtrToStringUni(IntPtr.Add(info, 164), 128).Split('\0')[0];
     }
 }

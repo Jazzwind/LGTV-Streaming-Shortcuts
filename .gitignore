@@ -13,3 +13,4 @@
 !/session-recovery/README.en.md
 !/session-recovery/Recovery.cs
 !/session-recovery/Setup.ps1
+!/session-recovery/Retry50.cs
